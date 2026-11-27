@@ -1,0 +1,32 @@
+plugins {
+    id "com.android.application"
+}
+
+// Suivi Colis on the phone: the PC page (colis/ui.html) in a WebView, tracking in
+// JavaScript (assets/tracker.js), same parcel list as the PC through the sync server,
+// and updates downloaded from your own server. Build: python colis/android/build_apk.py
+android {
+    namespace "fr.suivicolis.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "fr.suivicolis.app"
+        minSdk 24
+        targetSdk 35
+        versionCode 2
+        versionName "1.1"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Always the same key on this PC, so each new version installs over the old one
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

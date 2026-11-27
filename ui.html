@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi Colis</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121b2e; --panel2: #18233a; --line: #24324f; --text: #e6edf7;
+    --dim: #8a9bb8; --blue: #4ea1ff; --green: #3ccf8e; --red: #ff5d6c; --amber: #ffb547; --grey: #6b7a96;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 18px 22px 8px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  header .sp { flex: 1; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--blue); }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #06101f; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .add { margin: 8px 22px 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .add input { background: var(--panel); border: 1px solid var(--line); color: var(--text);
+               border-radius: 8px; padding: 9px 12px; font: inherit; }
+  .add input:focus { outline: none; border-color: var(--blue); }
+  #num { flex: 2 1 260px; letter-spacing: .04em; }
+  #name { flex: 1 1 180px; }
+  .tabs { margin: 10px 22px; display: flex; gap: 6px; }
+  .tabs button { border-radius: 99px; padding: 5px 14px; color: var(--dim); }
+  .tabs button.on { color: var(--text); border-color: var(--blue); background: rgba(78,161,255,.12); }
+  #list { padding: 0 22px 30px; display: grid; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; gap: 14px; align-items: center; padding: 12px 14px; cursor: pointer; }
+  .row:hover { background: var(--panel2); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--grey); }
+  .main { flex: 1; min-width: 0; }
+  .title { font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .num { color: var(--dim); font: 12px Consolas, monospace; font-weight: 400; }
+  .last { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { flex: none; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid currentColor; }
+  .livre .dot { background: var(--green); } .livre .badge { color: var(--green); }
+  .en_route .dot { background: var(--blue); } .en_route .badge { color: var(--blue); }
+  .probleme .dot { background: var(--red); } .probleme .badge { color: var(--red); }
+  .a_retirer .dot { background: var(--amber); } .a_retirer .badge { color: var(--amber); }
+  .inconnu .badge, .attente .badge { color: var(--grey); }
+  .attente .dot { background: var(--amber); animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity: .3; } }
+  .detail { display: none; border-top: 1px solid var(--line); padding: 12px 16px 16px; background: #0f1828; }
+  .card.open .detail { display: block; }
+  .meta { color: var(--dim); font-size: 13px; margin-bottom: 10px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .meta b { color: var(--text); font-weight: 500; }
+  ol.tl { list-style: none; margin: 0 0 12px; padding: 0 0 0 16px; border-left: 2px solid var(--line); }
+  ol.tl li { position: relative; padding: 0 0 12px 12px; }
+  ol.tl li::before { content: ""; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px;
+                     border-radius: 50%; background: var(--line); }
+  ol.tl li:first-child::before { background: var(--blue); }
+  .livre ol.tl li:first-child::before { background: var(--green); }
+  .tl .d { color: var(--dim); font-size: 12px; }
+  .tl .s { color: var(--dim); font-size: 12px; margin-left: 6px; }
+  .msg { color: var(--amber); font-size: 13px; margin: 6px 0 10px; }
+  .links, .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .links button { font-size: 12px; padding: 4px 10px; color: var(--blue); }
+  .acts button { font-size: 12px; padding: 4px 10px; }
+  .acts .del:hover { border-color: var(--red); color: var(--red); }
+  .empty { color: var(--dim); text-align: center; padding: 50px 20px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+           max-width: 520px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+                 border-radius: 8px; padding: 8px 10px; font: inherit; margin: 6px 0 12px; }
+  dialog p { color: var(--dim); font-size: 13px; }
+  dialog a { color: var(--blue); }
+  #mailbar { margin: 4px 22px; padding: 9px 14px; border-radius: 10px; background: rgba(78,161,255,.12);
+             border: 1px solid var(--blue); display: flex; gap: 10px; align-items: center; }
+  #mailbar[hidden], #updbar[hidden], [hidden] { display: none !important; }
+  #updbar { margin: 4px 22px; padding: 9px 14px; border-radius: 10px; background: rgba(60,207,142,.12);
+            border: 1px solid var(--green); display: flex; gap: 10px; align-items: center; }
+  #updbar span { flex: 1; }
+  .syncst { font-size: 12px; margin: -6px 0 12px; }
+  .syncst.ok { color: var(--green); } .syncst.ko { color: var(--amber); }
+  dialog h4 { margin: 14px 0 4px; font-size: 14px; }
+  #mailbar span { flex: 1; }
+  .found { display: grid; gap: 8px; max-height: 50vh; overflow: auto; margin: 10px 0; }
+  .found label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line);
+                 border-radius: 8px; cursor: pointer; }
+  .found input[type=checkbox] { width: auto; margin: 3px 0 0; }
+  .found .fn { font: 13px Consolas, monospace; }
+  .found .fs { color: var(--dim); font-size: 12px; }
+  .found input.nm { margin: 6px 0 0; padding: 5px 8px; font-size: 13px; }
+  footer { color: var(--grey); font-size: 12px; padding: 0 22px 18px; }
+  @media (max-width: 560px) { header, .add, .tabs { margin-left: 16px; margin-right: 16px; padding-left: 0; }
+                              #list { padding: 0 16px 24px; } .badge { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 Suivi Colis</h1>
+  <span class="sp"></span>
+  <button id="mailbtn" title="Chercher les numéros de suivi dans tes mails Outlook">📧 Mes mails</button>
+  <button id="refresh" title="Actualiser les colis en cours">⟳ Tout actualiser</button>
+  <button id="settings" title="Réglages">⚙</button>
+</header>
+
+<form class="add" id="addform" autocomplete="off">
+  <input id="num" placeholder="Numéro(s) de suivi : colle-les ici" aria-label="Numéro de suivi">
+  <input id="name" placeholder="Nom (ex : écouteurs AliExpress)" aria-label="Nom du colis">
+  <button class="primary" type="submit">Suivre</button>
+</form>
+
+<div id="updbar" hidden><span id="updtxt"></span> <button type="button" class="primary" id="updbtn">Installer</button></div>
+<div id="mailbar" hidden><span id="mailbartxt"></span> <button type="button" id="mailbarbtn">Voir</button></div>
+
+<div class="tabs" role="tablist">
+  <button data-f="cours" class="on">En cours</button>
+  <button data-f="livre">Livrés</button>
+  <button data-f="tous">Tous</button>
+</div>
+
+<div id="list"></div>
+<footer><span id="pcnote">Données gratuites : La Poste (Colissimo, Chronopost, lettres suivies), Cainiao et 4PX (AliExpress, colis de Chine),
+GLS, bpost. Avec un compte gratuit (⚙) : KeyDelivery (FedEx, UPS, Mondial Relay, DPD…) et DHL.
+Sinon : bouton vers la page du transporteur, numéro déjà rempli.</span>
+<span id="syncfoot"></span></footer>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Réglages</h3>
+  <label for="kdkey">KeyDelivery : API Key et Secret (optionnel, gratuit)</label>
+  <input id="kdkey" placeholder="API Key">
+  <input id="kdsecret" placeholder="Secret">
+  <p>Pour FedEx, UPS, Mondial Relay, DPD, Colis Privé et les autres : crée un compte gratuit sur
+     <a href="#" data-url="https://app.kd100.com/">kd100.com</a> (50 colis par mois, sans carte),
+     puis copie la clé et le secret depuis « API management ». L'appli ne l'utilise que si aucune
+     source gratuite n'a trouvé le colis, pour garder ton quota.</p>
+  <label for="dhl">Clé API DHL (optionnelle, gratuite)</label>
+  <input id="dhl" placeholder="Laisse vide si tu ne reçois pas de DHL">
+  <p>Pour suivre les colis DHL directement ici : crée un compte gratuit sur
+     <a href="#" data-url="https://developer.dhl.com/">developer.dhl.com</a>, ajoute l'API
+     « Shipment Tracking - Unified » à une appli, puis colle sa clé (API Key) ici. Gratuit, sans carte.</p>
+  <h4>Synchro PC et téléphone</h4>
+  <label for="synccode">Code de synchro (le même sur le PC et le téléphone)</label>
+  <input id="synccode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false">
+  <div class="syncst" id="syncst"></div>
+  <label for="syncurl">Adresse du serveur</label>
+  <input id="syncurl" placeholder="" spellcheck="false">
+  <p>La liste des colis, les noms et les clés ci-dessus passent par ton serveur. Change l'adresse
+     seulement si celle du serveur a changé.</p>
+  <div id="updsec" hidden>
+    <h4>Version de l'appli</h4>
+    <p><span id="appver"></span> <button type="button" id="updcheck">Vérifier les mises à jour</button></p>
+  </div>
+  <div class="acts" style="justify-content:flex-end">
+    <button id="dlgclose" type="button">Annuler</button>
+    <button id="dlgsave" class="primary" type="button">Enregistrer</button>
+  </div>
+</dialog>
+
+<dialog id="maildlg">
+  <h3 style="margin-top:0">Numéros trouvés dans tes mails</h3>
+  <p id="mailinfo"></p>
+  <div class="found" id="foundlist"></div>
+  <div class="acts" style="justify-content:flex-end">
+    <button id="mailclose" type="button">Fermer</button>
+    <button id="mailadd" class="primary" type="button">Ajouter la sélection</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const STATES = { livre: "Livré", a_retirer: "À retirer", en_route: "En route", probleme: "Problème", inconnu: "Pas encore d'info", attente: "Recherche…" };
+let parcels = [], filter = "cours", opened = new Set();
+const listEl = document.getElementById("list");
+const api = () => window.pywebview.api;
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+function when(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const hm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const shift = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toDateString(); };
+  if (d.toDateString() === shift(0)) return `aujourd'hui ${hm}`;
+  if (d.toDateString() === shift(-1)) return `hier ${hm}`;
+  if (d.toDateString() === shift(1)) return `demain ${hm}`;
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) + ` ${hm}`;
+}
+
+// Expected delivery: "mercredi 28 octobre, à partir de 08:50"
+function expected(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const day = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  return iso.includes("T") ? `${day}, à partir de ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : day;
+}
+
+function stateOf(p) { return p.busy ? "attente" : ((p.result && p.result.state) || "attente"); }
+
+function render() {
+  const shown = parcels.filter(p => filter === "tous" || (filter === "livre") === (stateOf(p) === "livre"));
+  if (!shown.length) {
+    listEl.innerHTML = `<div class="empty">${parcels.length ? "Rien dans cette liste." : "Colle un numéro de suivi en haut pour commencer.<br>Plusieurs numéros d'un coup, c'est possible."}</div>`;
+    return;
+  }
+  listEl.innerHTML = shown.map(p => {
+    const r = p.result || {}, st = stateOf(p), last = r.last;
+    const lastTxt = last ? `${esc(last.label)}${last.location ? ` · ${esc(last.location)}` : ""} · ${when(last.date)}`
+                         : (p.busy ? "Recherche en cours…" : "Aucun événement pour l'instant (le colis n'est peut-être pas encore scanné)");
+    const events = (r.events || []).map(e => `<li><div>${esc(e.label)}${e.stage ? `<span class="s">${esc(e.stage)}</span>` : ""}</div>
+      <div class="d">${when(e.date)}${e.location ? ` · ${esc(e.location)}` : ""} · ${esc(e.source)}</div></li>`).join("");
+    const meta = [
+      r.carriers && r.carriers.length ? `Transporteur : <b>${esc(r.carriers.join(", "))}</b>` : "",
+      r.product ? `Service : <b>${esc(r.product)}</b>` : "",
+      r.origin ? `Départ : <b>${esc(r.origin)}</b>` : "",
+      r.estimated && st !== "livre" ? `Livraison prévue : <b>${expected(r.estimated)}</b>` : "",
+      r.checked ? `Vérifié ${when(r.checked)}` : "",
+    ].filter(Boolean).map(m => `<span>${m}</span>`).join("");
+    const msgs = !events && r.messages && r.messages.length ? `<div class="msg">${r.messages.map(esc).join("<br>")}</div>` : "";
+    const links = (r.links || []).map(l => `<button type="button" data-url="${esc(l.url)}">↗ ${esc(l.name)}</button>`).join("");
+    return `<div class="card ${st}${opened.has(p.id) ? " open" : ""}" data-id="${p.id}">
+      <div class="row"><span class="dot"></span>
+        <div class="main"><div class="title">${esc(p.name || "Colis")} <span class="num">${esc(p.number)}</span></div>
+          <div class="last">${lastTxt}</div></div>
+        <span class="badge">${STATES[st] || st}</span></div>
+      <div class="detail">
+        <div class="meta">${meta}</div>${msgs}
+        ${events ? `<ol class="tl">${events}</ol>` : ""}
+        <div class="links">${links}</div>
+        <div class="acts">
+          <button type="button" data-act="refresh">⟳ Actualiser</button>
+          <button type="button" data-act="rename">✎ Renommer</button>
+          <button type="button" data-act="copy">⧉ Copier le numéro</button>
+          <button type="button" data-act="remove" class="del">✕ Supprimer</button>
+        </div>
+      </div></div>`;
+  }).join("");
+}
+
+async function reload() { parcels = await api().list(); render(); }
+
+async function refreshOne(id) {
+  const p = parcels.find(x => x.id === id);
+  if (p) { p.busy = true; render(); }
+  const fresh = await api().refresh(id);
+  const i = parcels.findIndex(x => x.id === id);
+  if (fresh && i >= 0) parcels[i] = fresh;
+  render();
+}
+
+async function refreshAll() {
+  const btn = document.getElementById("refresh");
+  btn.disabled = true;
+  const todo = parcels.filter(p => stateOf(p) !== "livre").map(p => p.id);
+  // A few at a time: fast, without hammering the carriers
+  for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(refreshOne));
+  btn.disabled = false;
+}
+
+document.getElementById("addform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const num = document.getElementById("num"), name = document.getElementById("name");
+  if (!num.value.trim()) return num.focus();
+  const btn = e.target.querySelector("button"); btn.disabled = true;
+  const pending = num.value; num.value = "";
+  try {
+    const temp = { id: "tmp", number: pending.trim().toUpperCase().slice(0, 40), name: name.value, busy: true };
+    parcels.unshift(temp); filter = "cours"; setTab(); render();
+    const res = await api().add(pending, name.value);
+    name.value = "";
+    await reload();
+    res.added.forEach(id => opened.add(id));
+    if (res.added.length === 1) { opened.add(res.added[0]); }
+    render();
+    if (res.skipped && !res.added.length) alert("Ce numéro est déjà dans ta liste.");
+  } finally { btn.disabled = false; num.focus(); }
+});
+
+listEl.addEventListener("click", async (e) => {
+  const link = e.target.closest("[data-url]");
+  if (link) return api().open_link(link.dataset.url);
+  const card = e.target.closest(".card"); if (!card) return;
+  const id = card.dataset.id, act = e.target.closest("[data-act]");
+  if (!act) {
+    if (!e.target.closest(".detail")) { opened.has(id) ? opened.delete(id) : opened.add(id); card.classList.toggle("open"); }
+    return;
+  }
+  const p = parcels.find(x => x.id === id);
+  if (act.dataset.act === "refresh") refreshOne(id);
+  if (act.dataset.act === "copy") {
+    if (api().copy) api().copy(p.number); else navigator.clipboard.writeText(p.number).catch(() => {});
+    act.textContent = "✓ Copié";
+  }
+  if (act.dataset.act === "rename") {
+    const n = prompt("Nom du colis :", p.name || "");
+    if (n !== null) { await api().rename(id, n); p.name = n; render(); }
+  }
+  if (act.dataset.act === "remove" && confirm(`Supprimer ${p.name || p.number} de la liste ?`)) {
+    await api().remove(id); await reload();
+  }
+});
+
+function setTab() { document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.f === filter)); }
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { filter = b.dataset.f; setTab(); render(); }));
+document.getElementById("refresh").addEventListener("click", refreshAll);
+
+const dlg = document.getElementById("dlg");
+document.getElementById("settings").addEventListener("click", async () => {
+  const st = await api().get_settings();
+  document.getElementById("dhl").value = st.dhl_key || "";
+  document.getElementById("kdkey").value = st.kd_key || "";
+  document.getElementById("kdsecret").value = st.kd_secret || "";
+  document.getElementById("synccode").value = st.sync_code || "";
+  document.getElementById("syncurl").value = st.sync_url || "";
+  showSync(await api().sync_status());
+  if (platform === "android") {
+    const v = await api().app_version();
+    document.getElementById("appver").textContent = `Suivi Colis ${v.name}`;
+  }
+  dlg.showModal();
+});
+document.getElementById("dlgclose").addEventListener("click", () => dlg.close());
+document.getElementById("dlgsave").addEventListener("click", async () => {
+  await api().save_settings({ dhl_key: document.getElementById("dhl").value,
+    kd_key: document.getElementById("kdkey").value, kd_secret: document.getElementById("kdsecret").value,
+    sync_code: document.getElementById("synccode").value, sync_url: document.getElementById("syncurl").value });
+  dlg.close();
+  showSync(await api().sync_status());
+  await reload();
+  refreshAll();
+});
+dlg.addEventListener("click", (e) => { const a = e.target.closest("[data-url]"); if (a) { e.preventDefault(); api().open_link(a.dataset.url); } });
+
+/* ---------- tracking numbers found in the Outlook mails (read only) */
+const mailBtn = document.getElementById("mailbtn"), mailDlg = document.getElementById("maildlg");
+const mailBar = document.getElementById("mailbar");
+let mailFound = [];
+
+async function scanMail(show) {
+  mailBtn.disabled = true; mailBtn.textContent = "📧 Recherche…";
+  let res;
+  try { res = await api().scan_mail(30); } finally { mailBtn.disabled = false; mailBtn.textContent = "📧 Mes mails"; }
+  mailFound = res.found || [];
+  mailBar.hidden = !mailFound.length;
+  document.getElementById("mailbartxt").textContent =
+    `📧 ${mailFound.length} numéro${mailFound.length > 1 ? "s" : ""} de suivi trouvé${mailFound.length > 1 ? "s" : ""} dans tes mails`;
+  if (show) openMailDialog(res.errors || []);
+}
+
+function openMailDialog(errors) {
+  document.getElementById("mailinfo").innerHTML = mailFound.length
+    ? "Coche ceux à suivre. Ceux que tu décoches ne te seront plus proposés."
+    : "Aucun nouveau numéro de suivi dans tes mails des 30 derniers jours." + (errors.length ? `<br>${errors.map(esc).join("<br>")}` : "");
+  document.getElementById("foundlist").innerHTML = mailFound.map((f, i) => `<label>
+      <input type="checkbox" data-i="${i}" checked>
+      <div style="flex:1"><div class="fn">${esc(f.number)}</div>
+        <div class="fs">${esc(f.sender)} · ${esc(f.subject)} · ${when(f.received)}</div>
+        <input class="nm" data-i="${i}" value="${esc(f.sender)}" placeholder="Nom du colis"></div>
+    </label>`).join("");
+  document.getElementById("mailadd").hidden = !mailFound.length;
+  mailDlg.showModal();
+}
+
+mailBtn.addEventListener("click", () => scanMail(true));
+document.getElementById("mailbarbtn").addEventListener("click", () => openMailDialog([]));
+document.getElementById("mailclose").addEventListener("click", () => mailDlg.close());
+document.getElementById("foundlist").addEventListener("focusin", (e) => { if (e.target.classList.contains("nm")) e.target.select(); });
+document.getElementById("mailadd").addEventListener("click", async () => {
+  const boxes = [...document.querySelectorAll("#foundlist input[type=checkbox]")];
+  const names = [...document.querySelectorAll("#foundlist input.nm")];
+  const chosen = [], ignored = [];
+  boxes.forEach((b, k) => {
+    const f = mailFound[+b.dataset.i];
+    if (b.checked) chosen.push({ number: f.number, name: names[k].value }); else ignored.push(f.number);
+  });
+  mailDlg.close(); mailBar.hidden = true; mailFound = [];
+  filter = "cours"; setTab();
+  const res = await api().add_found(chosen, ignored);
+  await reload();
+  (res.added || []).forEach(id => opened.add(id));
+  render();
+});
+
+/* ---------- sync with the other device (PC <-> phone) */
+function showSync(st) {
+  const el = document.getElementById("syncst"), foot = document.getElementById("syncfoot");
+  let txt = "", cls = "";
+  if (st && st.ok) { txt = `✓ Synchronisé ${when(st.at)}`; cls = "ok"; }
+  else if (st && st.ok === false) { txt = `Synchro impossible : ${st.error}`; cls = "ko"; }
+  el.textContent = txt; el.className = "syncst " + cls;
+  foot.textContent = txt ? ` ${txt}.` : "";
+}
+
+async function syncNow() {
+  const res = await api().sync();
+  if (res && res.parcels) {
+    // keep the cards being refreshed as they are
+    const busy = new Set(parcels.filter(p => p.busy).map(p => p.id));
+    parcels = res.parcels.map(p => busy.has(p.id) ? { ...p, busy: true } : p);
+    render();
+  }
+  showSync(await api().sync_status());
+}
+
+/* ---------- new version of the phone app */
+let update = null;
+async function checkUpdate(manual) {
+  const res = await api().check_update();
+  update = res && res.available ? res : null;
+  document.getElementById("updbar").hidden = !update;
+  if (update) document.getElementById("updtxt").textContent = `🎉 Nouvelle version ${update.name} disponible` + (update.notes ? ` : ${update.notes}` : "");
+  if (manual) alert(update ? `Version ${update.name} disponible : touche Installer en haut.` : (res && res.error ? `Vérification impossible : ${res.error}` : "Tu as déjà la dernière version."));
+}
+document.getElementById("updcheck").addEventListener("click", () => checkUpdate(true));
+document.getElementById("updbtn").addEventListener("click", () => {
+  if (!update) return;
+  document.getElementById("updbtn").disabled = true;
+  document.getElementById("updtxt").textContent = "Téléchargement de la nouvelle version…";
+  api().install_update(update.url);
+});
+window.updateProgress = (pct, msg) => {  // called by the phone app while downloading
+  document.getElementById("updtxt").textContent = msg || `Téléchargement… ${pct} %`;
+  if (msg) document.getElementById("updbtn").disabled = false;
+};
+
+let platform = "pc";
+window.addEventListener("pywebviewready", async () => {
+  platform = ((api().info && await api().info()) || {}).platform || "pc";
+  if (platform === "android") {
+    mailBtn.hidden = true;  // Outlook lives on the PC: the PC adds the parcels found in the mails
+    document.getElementById("updsec").hidden = false;
+    document.getElementById("pcnote").textContent = "Les colis trouvés dans tes mails sur le PC arrivent ici tout seuls.";
+    checkUpdate(false);
+  }
+  await reload();
+  await syncNow();
+  if (platform === "pc") scanMail(false);  // new shipping mails since last time: shown in a banner, never added on their own
+  refreshAll();  // parcels move while the app is closed (ends with a sync)
+  setInterval(async () => { await syncNow(); refreshAll(); }, 30 * 60 * 1000);
+});
+</script>
+</body>
+</html>
